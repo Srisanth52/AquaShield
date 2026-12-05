@@ -1,0 +1,38 @@
+/* Custom Styling for AquaShield Dynamic Dashboard */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+
+body {
+  font-family: 'Inter', sans-serif;
+}
+
+font-mono {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Water Fill Wave Animation Effect */
+#water-fill {
+  transition: height 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sim-btn:active {
+  transform: scale(0.96);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #090d16;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}

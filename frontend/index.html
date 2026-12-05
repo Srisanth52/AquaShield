@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>AquaShield — Intelligent Water Loss Diagnosis & Monitoring</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col">
+
+  <!-- NAVIGATION HEADER -->
+  <header class="bg-slate-900/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="p-2 bg-cyan-500/10 rounded-xl text-cyan-400 border border-cyan-500/20">
+          <i data-lucide="shield-alert" class="w-7 h-7"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <h1 class="text-xl font-bold bg-gradient-to-r from-cyan-400 via-blue-400 to-indigo-400 bg-clip-text text-transparent">
+              AquaShield
+            </h1>
+            <span class="px-2 py-0.5 text-[10px] font-extrabold rounded bg-cyan-950 text-cyan-400 border border-cyan-800">IoT</span>
+          </div>
+          <p class="text-xs text-slate-400">Dynamic Sensor Telemetry & Adaptive Usage Learning</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-4">
+        <!-- Live Connectivity Status -->
+        <div class="flex items-center space-x-2 px-3 py-1 rounded-full text-xs bg-slate-800 border border-slate-700">
+          <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="conn-text" class="text-slate-300">Connecting...</span>
+        </div>
+
+
+        <!-- SDG 6 Badge -->
+        <div class="hidden sm:flex items-center space-x-1.5 px-3 py-1 rounded-lg bg-cyan-950/60 text-cyan-300 text-xs border border-cyan-800/50">
+          <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+          <span>SDG 6: Clean Water</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- REASONED DIAGNOSTIC CAUSE & CONFIDENCE BANNER -->
+    <div id="diagnostic-card" class="bg-slate-900/90 border border-cyan-500/30 rounded-2xl p-5 shadow-2xl relative overflow-hidden transition-all duration-300">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div class="flex items-start space-x-3.5">
+          <div id="diag-icon-wrap" class="p-3 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+            <i data-lucide="check-circle" class="w-7 h-7"></i>
+          </div>
+          <div>
+            <div class="flex items-center space-x-3">
+              <h2 id="diag-title" class="text-lg font-bold text-slate-100">NORMAL OPERATION</h2>
+              <span id="diag-conf-badge" class="px-2.5 py-0.5 text-xs font-extrabold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                100% CONFIDENCE
+              </span>
+            </div>
+            <p id="diag-subtitle" class="text-xs text-slate-300 mt-1">Water balance and sensor metrics fully calibrated.</p>
+          </div>
+        </div>
+
+        <div class="flex items-center space-x-3">
+          <div class="text-right hidden sm:block">
+            <span class="text-[10px] text-slate-400 uppercase tracking-wider block">Diagnostic Severity</span>
+            <span id="diag-severity" class="text-xs font-bold text-emerald-400">LOW</span>
+          </div>
+          <button id="alert-ack-btn" class="hidden px-4 py-2 text-xs font-semibold rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700">
+            Acknowledge
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 text-xs">
+        <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
+          <h4 class="font-semibold text-slate-300 flex items-center space-x-1.5 mb-2">
+            <i data-lucide="search" class="w-4 h-4 text-cyan-400"></i>
+            <span>Supporting Sensor Evidence:</span>
+          </h4>
+          <ul id="diag-evidence-list" class="space-y-1.5 text-slate-400 list-disc list-inside">
+            <li>Volume mass balance within calibrated tolerance.</li>
+            <li>Dual flow sensors reporting balanced inlet/outlet rates.</li>
+          </ul>
+        </div>
+
+        <div class="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800/80">
+          <h4 class="font-semibold text-slate-300 flex items-center space-x-1.5 mb-2">
+            <i data-lucide="wrench" class="w-4 h-4 text-amber-400"></i>
+            <span>Recommended Inspection Steps:</span>
+          </h4>
+          <p id="diag-action-text" class="text-slate-300">No action required. System running normally.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- METRICS & CONTROLS GRID (4 CARDS) -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+
+      <!-- CARD 1: DYNAMIC SENSOR TANK VOLUME LEVEL -->
+      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between relative shadow-xl">
+        <div class="w-full flex items-center justify-between mb-2">
+          <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Tank Volume (From Sensor)</span>
+          <button id="refresh-tank-btn" onclick="refreshWaterLevel()" title="Refresh live water level" class="px-2 py-1 rounded-lg bg-slate-800/80 hover:bg-cyan-500/20 text-cyan-400 hover:text-cyan-300 border border-slate-700/70 hover:border-cyan-500/50 transition flex items-center space-x-1.5 shadow-sm active:scale-95">
+            <i id="refresh-tank-icon" data-lucide="rotate-cw" class="w-3.5 h-3.5 transition-transform"></i>
+            <span class="text-[11px] font-semibold">Refresh</span>
+          </button>
+        </div>
+
+        <!-- Dynamic Animated Tank Fluid Gauge -->
+        <div class="w-full flex justify-center my-2">
+          <div class="w-32 h-36 border-2 border-slate-700 rounded-xl relative overflow-hidden bg-slate-950 shadow-inner flex flex-col justify-end">
+            <div id="water-fill" class="w-full bg-gradient-to-t from-cyan-600 via-cyan-500 to-blue-400 transition-all duration-700 relative" style="height: 78%;">
+              <div class="absolute inset-0 bg-cyan-300/20 animate-pulse"></div>
+            </div>
+            <div class="absolute inset-0 flex flex-col items-center justify-center z-10 drop-shadow-md">
+              <span id="tank-percentage" class="text-3xl font-extrabold text-white">78%</span>
+              <span id="tank-liters" class="text-xs font-medium text-cyan-100">7.85 L</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Sensor Distance Subtext & Config Trigger -->
+        <div class="w-full mt-2 pt-2 border-t border-slate-800/80 space-y-1.5 text-center">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">Sensor Distance:</span>
+            <div class="flex items-center space-x-1.5">
+              <span id="sensor-dist-val" class="font-mono font-bold text-cyan-400">10.4 cm</span>
+              <span id="sensor-source-badge" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">Auto-Standby</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-slate-500">
+            <span>Capacity: <strong id="max-cap-display" class="text-slate-300">10 L</strong></span>
+            <button onclick="toggleConfigModal()" class="font-bold text-cyan-400 hover:text-cyan-300 flex items-center space-x-0.5">
+              <i data-lucide="settings" class="w-3 h-3"></i>
+              <span>Calibrate Tank</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARD 2: FLOW TELEMETRY METERS -->
+      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between shadow-xl">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Flow Telemetry</span>
+          <i data-lucide="gauge" class="w-4 h-4 text-emerald-400"></i>
+        </div>
+
+        <div class="space-y-3 my-3">
+          <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+              <div class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+                <i data-lucide="arrow-down-circle" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p class="text-xs text-slate-400">Inlet Flow Rate</p>
+                <div class="flex items-center space-x-1.5">
+                  <p id="inlet-flow-val" class="text-lg font-bold text-emerald-400">0.0 L/min</p>
+                  <span id="flow-hw-badge" class="hidden px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">HW Live</span>
+                </div>
+              </div>
+            </div>
+            <span id="total-inlet" class="text-xs text-slate-400">Tot: 4.2 L</span>
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+              <div class="p-1.5 rounded-lg bg-blue-500/10 text-blue-400">
+                <i data-lucide="arrow-up-circle" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <p class="text-xs text-slate-400">Outlet Flow Rate</p>
+                <p id="outlet-flow-val" class="text-lg font-bold text-blue-400">0.0 L/min</p>
+              </div>
+            </div>
+            <span id="total-outlet" class="text-xs text-slate-400">Tot: 3.2 L</span>
+          </div>
+        </div>
+
+        <!-- 100% Real Physical Hardware Flow Status -->
+        <div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 flex items-center justify-between text-xs">
+          <div class="flex items-center space-x-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-[11px] font-semibold text-emerald-300">Physical Turbine Mode</span>
+          </div>
+          <span class="text-[10px] text-slate-400">Real pipe flow only</span>
+        </div>
+
+        <div class="text-xs text-slate-400 text-right pt-1">
+          Sensor Health: <span id="sensor-health-txt" class="text-emerald-400 font-semibold">HEALTHY</span>
+        </div>
+      </div>
+
+      <!-- CARD 3: CALIBRATION MASS BALANCE -->
+      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between shadow-xl">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Calibration Mass Balance</span>
+          <i data-lucide="scale" class="w-4 h-4 text-purple-400"></i>
+        </div>
+
+        <div class="my-3 space-y-2.5 text-xs">
+          <div class="flex justify-between items-center text-slate-300">
+            <span>Expected Volume ($V_{exp}$):</span>
+            <span id="val-v-expected" class="font-mono font-bold text-slate-100">7.85 L</span>
+          </div>
+          <div class="flex justify-between items-center text-slate-300">
+            <span>Actual Level ($V_{act}$):</span>
+            <span id="val-v-actual" class="font-mono font-bold text-cyan-400">7.85 L</span>
+          </div>
+          <div class="flex justify-between items-center text-slate-400">
+            <span>Noise Margin ($\pm\epsilon$):</span>
+            <span id="val-noise-margin" class="font-mono text-slate-400">±0.02 L</span>
+          </div>
+          <hr class="border-slate-800">
+          <div class="p-2.5 rounded-xl bg-purple-950/30 border border-purple-800/40 flex items-center justify-between">
+            <span class="text-purple-300 font-medium">Unexplained Loss:</span>
+            <span id="val-v-unexplained" class="text-lg font-extrabold text-purple-400 font-mono">0.00 L</span>
+          </div>
+        </div>
+
+        <div class="text-[10px] text-slate-500 text-right">
+          Tolerance-filtered noise check
+        </div>
+      </div>
+
+      <!-- CARD 4: WATER USAGE FINGERPRINT & NO-USE MONITOR -->
+      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between shadow-xl">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Usage Fingerprint</span>
+          <i data-lucide="fingerprint" class="w-4 h-4 text-indigo-400"></i>
+        </div>
+
+        <div class="my-3 space-y-3 text-xs">
+          <div class="p-3 rounded-xl bg-indigo-950/30 border border-indigo-800/40 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <span class="text-indigo-300 font-medium">No-Use Window:</span>
+              <span class="text-xs font-bold text-purple-400">01:00 – 04:00 AM</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Monitors continuous overnight flow violations.</p>
+          </div>
+
+          <div class="space-y-1 text-slate-300">
+            <div class="flex justify-between">
+              <span class="text-slate-400">Baseline Hourly Avg ($\mu$):</span>
+              <span id="val-baseline-avg" class="font-semibold text-slate-200">0.23 L/hr</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-400">Spike Threshold ($\mu + 2.5\sigma$):</span>
+              <span id="val-spike-thresh" class="font-semibold text-amber-400">0.65 L/hr</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-[10px] text-slate-500 text-right">
+          Adaptive Household Reference
+        </div>
+      </div>
+
+    </div>
+
+    <!-- TANK GEOMETRY & SENSOR CALIBRATION MODAL -->
+    <div id="config-modal" class="hidden bg-slate-900 border border-cyan-500/40 rounded-2xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="sliders" class="w-5 h-5 text-cyan-400"></i>
+          <h3 class="text-sm font-bold text-slate-100">Tank Geometry & Dynamic Scale Calibration</h3>
+        </div>
+        <button onclick="toggleConfigModal()" class="text-slate-400 hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-3 rounded-xl bg-cyan-950/40 border border-cyan-800/40 text-xs text-cyan-300 flex items-center space-x-2">
+        <i data-lucide="info" class="w-4 h-4 flex-shrink-0"></i>
+        <span>Changing tank capacity dynamically scales ALL metrics across the system (Tank volume, flow rates, mass balance, baselines & charts)!</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Total Capacity (Liters):</label>
+          <input type="number" id="input-capacity" value="10" placeholder="e.g. 10 for model, 1000 for full tank" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:border-cyan-500 font-mono">
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Tank Depth / Height (cm):</label>
+          <input type="number" id="input-height" value="30" placeholder="e.g. 30 cm for model" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:border-cyan-500 font-mono">
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">Sensor Top Clearance Offset (cm):</label>
+          <input type="number" id="input-offset" value="5" placeholder="e.g. 5 cm full level" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-slate-100 focus:outline-none focus:border-cyan-500 font-mono">
+        </div>
+      </div>
+
+      <div class="flex justify-end space-x-3 pt-2">
+        <button onclick="toggleConfigModal()" class="px-4 py-2 text-xs rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Cancel</button>
+        <button onclick="applyTankConfig()" class="px-5 py-2 text-xs font-semibold rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white shadow-lg">Save & Scale All Metrics</button>
+      </div>
+    </div>
+
+    <!-- 5-CONDITION DEMONSTRATION CONTROL PANEL -->
+    <div class="bg-slate-900/80 border border-cyan-900/50 rounded-2xl p-5 shadow-2xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-4 pb-3 border-b border-slate-800 gap-2">
+        <div class="flex items-center space-x-2">
+          <div class="p-1.5 rounded-lg bg-cyan-500/10 text-cyan-400">
+            <i data-lucide="flask-conical" class="w-5 h-5"></i>
+          </div>
+          <h2 class="text-base font-bold text-slate-100">5-Condition Demonstration Control Panel</h2>
+        </div>
+        <span class="text-xs text-slate-400">Trigger test conditions for judges:</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <button onclick="setSimMode('normal')" class="sim-btn p-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 flex flex-col items-center space-y-1.5 transition">
+          <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i>
+          <span>1. Normal Usage</span>
+        </button>
+
+        <button onclick="setSimMode('slow_leak')" class="sim-btn p-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 flex flex-col items-center space-y-1.5 transition">
+          <i data-lucide="alert-octagon" class="w-5 h-5 text-red-400"></i>
+          <span>2. Persistent Slow Leak</span>
+        </button>
+
+        <button onclick="setSimMode('unusual_consumption')" class="sim-btn p-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 flex flex-col items-center space-y-1.5 transition">
+          <i data-lucide="trending-up" class="w-5 h-5 text-amber-400"></i>
+          <span>3. Unusual Consumption</span>
+        </button>
+
+        <button onclick="setSimMode('sensor_fault')" class="sim-btn p-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 flex flex-col items-center space-y-1.5 transition">
+          <i data-lucide="zap-off" class="w-5 h-5 text-purple-400"></i>
+          <span>4. Sensor Fault Error</span>
+        </button>
+
+        <button onclick="setSimMode('network_failure')" class="sim-btn p-3 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 flex flex-col items-center space-y-1.5 transition">
+          <i data-lucide="wifi-off" class="w-5 h-5 text-blue-400"></i>
+          <span>5. Network Offline & Sync</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- CHARTS SECTION -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="activity" class="w-5 h-5 text-cyan-400"></i>
+            <h3 class="text-sm font-semibold text-slate-200">Real-Time Flow Dynamics</h3>
+          </div>
+          <span class="text-xs text-slate-400">Live 30s Window</span>
+        </div>
+        <div class="h-64 relative">
+          <canvas id="realtimeChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center space-x-2">
+            <i data-lucide="fingerprint" class="w-5 h-5 text-indigo-400"></i>
+            <h3 class="text-sm font-semibold text-slate-200">Water Usage Fingerprint (24-Hour Profile)</h3>
+          </div>
+          <span class="text-xs text-purple-400 font-medium">Adaptive Baseline</span>
+        </div>
+        <div class="h-64 relative">
+          <canvas id="fingerprintChart"></canvas>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- DIAGNOSTIC EVENT AUDIT LOG TABLE -->
+    <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-5 shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="history" class="w-5 h-5 text-amber-400"></i>
+          <h3 class="text-sm font-semibold text-slate-200">Diagnostic Event Log</h3>
+        </div>
+        <span class="text-xs text-slate-400">Cause Classifier Audits</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400 uppercase">
+              <th class="py-2.5 px-3">Time</th>
+              <th class="py-2.5 px-3">Diagnostic Category</th>
+              <th class="py-2.5 px-3">Confidence</th>
+              <th class="py-2.5 px-3">Severity</th>
+              <th class="py-2.5 px-3">Description</th>
+              <th class="py-2.5 px-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="alerts-tbody" class="divide-y divide-slate-800/60 text-slate-300">
+            <!-- Dynamic Rows -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="bg-slate-950 border-t border-slate-800/80 py-4 text-center text-xs text-slate-500">
+    <p>AquaShield — Supporting SDG 6: Clean Water and Sanitation & SDG 12: Responsible Consumption.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
